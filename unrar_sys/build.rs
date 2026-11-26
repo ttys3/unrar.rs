@@ -8,17 +8,22 @@ fn main() {
     // any compiled translation unit, would silently use stale object files.
     println!("cargo:rerun-if-changed=vendor/unrar");
 
-    if cfg!(windows) {
+    // `cfg!` in a build script describes the host, the target comes from the environment
+    let windows = std::env::var_os("CARGO_CFG_WINDOWS").is_some();
+    let gnu = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu");
+
+    if windows {
         println!("cargo:rustc-flags=-lpowrprof");
         println!("cargo:rustc-link-lib=shell32");
         println!("cargo:rustc-link-lib=advapi32"); 
-        if cfg!(target_env = "gnu") {
-            println!("cargo:rustc-link-lib=pthread");
+        if gnu {
+            // linked dynamically this is the only thing making a binary depend on libwinpthread-1.dll
+            println!("cargo:rustc-link-lib=static:-bundle=pthread");
         }
     } else {
         println!("cargo:rustc-link-lib=pthread");
     }
-    let files: Vec<String> = [
+    let mut files: Vec<String> = [
         "strlist",
         "strfn",
         "pathfn",
@@ -31,8 +36,6 @@ fn main() {
         "arcread",
         "unicode",
         "system",
-        #[cfg(windows)]
-        "isnt",
         "crypt",
         "crc",
         "rawread",
@@ -67,9 +70,11 @@ fn main() {
         "dll",
         "qopen",
         "largepage",  // New in unrar 7.x for large page memory allocation
-        #[cfg(windows)]
-        "motw",       // New in unrar 7.x for Mark of the Web support (Windows only)
     ].iter().map(|&s| format!("vendor/unrar/{s}.cpp")).collect();
+    if windows {
+        // motw: new in unrar 7.x for Mark of the Web support
+        files.extend(["isnt", "motw"].map(|s| format!("vendor/unrar/{s}.cpp")));
+    }
     let mut build = cc::Build::new();
     build
         .cpp(true) // Switch to C++ library compilation.
