@@ -85,3 +85,46 @@ fn extract_all_solid_archive() {
         .unwrap();
     assert!(!entries.is_empty(), "Expected files to be extracted from solid archive");
 }
+
+#[test]
+fn extract_all_after_read() {
+    // read() must not leave its callback registered for extract_all
+    let temp_path = tempfile::tempdir().expect("creating tempdir");
+    let archive = unrar_ng::Archive::new("data/dotdot.rar")
+        .open_for_processing()
+        .expect("open archive");
+    let (data, archive) = archive.read_header().unwrap().unwrap().read().unwrap();
+    assert_eq!(data, b"first\n");
+    archive.extract_all(temp_path.path()).expect("extract_all");
+    assert_eq!(
+        fs::read_to_string(temp_path.path().join("evil.txt")).unwrap(),
+        "evil\n"
+    );
+}
+
+#[test]
+fn extract_with_base_keeps_parent_dir_entry_inside_base() {
+    let temp_path = tempfile::tempdir().expect("creating tempdir");
+    let base = temp_path.path().join("base");
+    let mut archive = unrar_ng::Archive::new("data/dotdot.rar")
+        .open_for_processing()
+        .expect("open archive");
+    while let Some(header) = archive.read_header().expect("read header") {
+        archive = header.extract_with_base(&base).expect("extract");
+    }
+    assert!(base.join("evil.txt").exists());
+    assert!(!temp_path.path().join("evil.txt").exists());
+}
+
+#[test]
+fn extract_with_base_resolves_hard_link_inside_base() {
+    let temp_path = tempfile::tempdir().expect("creating tempdir");
+    let base = temp_path.path().join("base");
+    let mut archive = unrar_ng::Archive::new("data/hardlink.rar")
+        .open_for_processing()
+        .expect("open archive");
+    while let Some(header) = archive.read_header().expect("read header") {
+        archive = header.extract_with_base(&base).expect("extract");
+    }
+    assert_eq!(fs::read_to_string(base.join("b")).unwrap(), "hardlink\n");
+}

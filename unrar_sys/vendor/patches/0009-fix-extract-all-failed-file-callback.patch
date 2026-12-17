@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] fix(dll): report a failed file as UCM_EXTRACTFILE_ERR in
+ RARExtractAllW
+
+ExtractCurrentFile returns true after a file fails, for example on a CRC error or a wrong password.
+The batch loop reported such files with UCM_EXTRACTFILE_OK.
+Each file now starts with DllError cleared and is reported as failed when it set an error.
+The first error is kept as the result.
+---
+ dll.cpp | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/dll.cpp b/dll.cpp
+index 723e6fb..571789f 100644
+--- a/dll.cpp
++++ b/dll.cpp
+@@ -560,7 +560,13 @@ int PASCAL RARExtractAllW(HANDLE hArcData,wchar *DestPath)
+       }
+       
+       bool Repeat=false;
++      // ExtractCurrentFile returns true for a failed file too, so check its own error
++      int PrevDllError=Data->Cmd.DllError;
++      Data->Cmd.DllError=0;
+       bool Success = Data->Extract.ExtractCurrentFile(Data->Arc,Size,Repeat);
++      int FileDllError=Data->Cmd.DllError;
++      if (PrevDllError!=0)
++        Data->Cmd.DllError=PrevDllError;
+       
+       // Notify callback of extraction result. Returning -1 from either
+       // UCM_EXTRACTFILE_OK or UCM_EXTRACTFILE_ERR aborts extraction in
+@@ -568,7 +574,7 @@ int PASCAL RARExtractAllW(HANDLE hArcData,wchar *DestPath)
+       // uniform across all three events.
+       if (IsFileHeader && Data->Cmd.Callback!=NULL)
+       {
+-        if (Success)
++        if (Success && FileDllError==0)
+         {
+           if (Data->Cmd.Callback(UCM_EXTRACTFILE_OK, Data->Cmd.UserData,
+               (LPARAM)CurrentFileName.c_str(), 0)==-1)
+@@ -579,7 +585,7 @@ int PASCAL RARExtractAllW(HANDLE hArcData,wchar *DestPath)
+         else if (!Repeat)
+         {
+           if (Data->Cmd.Callback(UCM_EXTRACTFILE_ERR, Data->Cmd.UserData,
+-              (LPARAM)CurrentFileName.c_str(), (LPARAM)Data->Cmd.DllError)==-1)
++              (LPARAM)CurrentFileName.c_str(), (LPARAM)FileDllError)==-1)
+           {
+             return ERAR_SUCCESS; // User cancelled extraction
+           }

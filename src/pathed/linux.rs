@@ -1,5 +1,5 @@
 use std::ffi::{CString, CStr};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 pub(crate) type RarString = CString;
 pub(crate) type RarStr = CStr;
@@ -26,9 +26,16 @@ pub(crate) fn process_file(
 
 pub(crate) fn preprocess_extract(
     base: Option<&Path>,
-    filename: &PathBuf,
+    filename: &Path,
 ) -> (Option<RarString>, Option<RarString>) {
-    (None, Some(construct(base.unwrap_or(".".as_ref()).join(filename))))
+    // drop root and .. parts like UnRAR does so the entry stays inside base
+    let filename: PathBuf = filename
+        .components()
+        .filter(|c| matches!(c, Component::Normal(_)))
+        .collect();
+    // UnRAR resolves hard link targets against DestPath, so pass the base too
+    let base = base.unwrap_or(".".as_ref());
+    (Some(construct(base)), Some(construct(base.join(filename))))
 }
 
 pub(crate) fn extract_all(

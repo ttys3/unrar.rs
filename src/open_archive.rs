@@ -795,6 +795,8 @@ fn read_header(handle: &Handle) -> UnrarResult<Option<FileHeader>> {
     let read_result = Code::from(unsafe {
         native::RARReadHeaderEx(handle.0.as_ptr(), &mut header as *mut _)
     });
+    // userdata lives on this stack frame so the DLL must not keep it
+    unsafe { native::RARSetCallback(handle.0.as_ptr(), None, 0) };
     match read_result {
         Code::Success => Ok(Some(header.into())),
         Code::EndArchive => Ok(None),
@@ -901,6 +903,8 @@ impl<M: ProcessMode> Internal<M> {
             path,
             file,
         ));
+        // user_data lives on this stack frame so the DLL must not keep it
+        unsafe { native::RARSetCallback(handle.0.as_ptr(), None, 0) };
         match process_result {
             Code::Success => Ok(user_data.0),
             _ => Err(UnrarError::from(process_result, When::Process)),
