@@ -10,6 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use unrar_ng::error::Code;
 use unrar_ng::{Archive, ExtractEvent, ExtractStatus};
 
 fn temp_dir(tag: &str) -> PathBuf {
@@ -123,5 +124,22 @@ fn ok_callback_runs_for_completed_run() {
         OK_COUNT.load(Ordering::SeqCst) >= 1,
         "expected at least one Ok event for data/version.rar"
     );
+    cleanup(&dest);
+}
+
+#[test]
+fn wrong_password_on_encrypted_headers_is_an_error() {
+    let dest = temp_dir("wrong-password");
+    let open = || {
+        Archive::with_password("data/comment-hpw-password.rar", "wrong")
+            .open_for_processing()
+            .expect("open")
+    };
+    let err = open().extract_all(&dest).unwrap_err();
+    assert_eq!(err.code, Code::BadPassword);
+    let err = open()
+        .extract_all_with_callback(&dest, |_| true)
+        .unwrap_err();
+    assert_eq!(err.code, Code::BadPassword);
     cleanup(&dest);
 }

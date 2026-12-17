@@ -80,7 +80,7 @@ Rules when touching these structs:
 
 ### Vendored UnRAR source
 
-`unrar_sys/vendor/unrar/` is a **pristine** RARLab source tree plus a small set of fork patches stored as numbered files under `unrar_sys/vendor/patches/0001..0007-*.patch`. The patches add:
+`unrar_sys/vendor/unrar/` is a **pristine** RARLab source tree plus a small set of fork patches stored as numbered files under `unrar_sys/vendor/patches/0001..0008-*.patch`. The patches add:
 
 1. Two small upstream-fix cherry-picks and one macOS Intel build fix.
 2. The batch-extraction feature chain: `RARExtractAll`/`W` (dll.cpp/hpp/def), a perf pass over the extraction loop, and the `UCM_EXTRACTFILE{,_OK,_ERR}` callbacks.
