@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use widestring::{WideCString, WideCStr};
 
 pub(crate) type RarString = WideCString;
@@ -26,9 +26,9 @@ pub(crate) fn process_file(
 
 pub(crate) fn preprocess_extract(
     base: Option<&Path>,
-    _filename: &PathBuf,
-) -> (Option<RarString>, Option<RarString>) {
-    (base.map(construct), None)
+    _filename: &Path,
+) -> Option<(Option<RarString>, Option<RarString>)> {
+    Some((base.map(construct), None))
 }
 
 pub(crate) fn extract_all(

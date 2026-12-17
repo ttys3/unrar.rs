@@ -1,5 +1,5 @@
 use std::ffi::{CString, CStr};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 pub(crate) type RarString = CString;
 pub(crate) type RarStr = CStr;
@@ -24,11 +24,27 @@ pub(crate) fn process_file(
     }
 }
 
+/// Returns None when a folder below base is a symlink.
 pub(crate) fn preprocess_extract(
     base: Option<&Path>,
-    filename: &PathBuf,
-) -> (Option<RarString>, Option<RarString>) {
-    (None, Some(construct(base.unwrap_or(".".as_ref()).join(filename))))
+    filename: &Path,
+) -> Option<(Option<RarString>, Option<RarString>)> {
+    // drop root and .. parts like UnRAR does so the entry stays inside base
+    let filename: PathBuf = filename
+        .components()
+        .filter(|c| matches!(c, Component::Normal(_)))
+        .collect();
+    // UnRAR resolves hard link targets against DestPath, so pass the base too
+    let base = base.unwrap_or(".".as_ref());
+    // UnRAR skips its symlink checks for a full DestName, so a symlinked folder would lead outside base
+    let mut dir = base.to_path_buf();
+    for part in filename.parent().into_iter().flat_map(Path::components) {
+        dir.push(part);
+        if dir.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink()) {
+            return None;
+        }
+    }
+    Some((Some(construct(base)), Some(construct(base.join(filename)))))
 }
 
 pub(crate) fn extract_all(

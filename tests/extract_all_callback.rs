@@ -102,6 +102,26 @@ fn cancel_on_start_emits_no_ok_for_that_file() {
 }
 
 #[test]
+fn failed_file_emits_err_not_ok() {
+    let dest = temp_dir("failed-file");
+    let archive = Archive::with_password("data/crypted.rar", "wrong")
+        .open_for_processing()
+        .expect("open");
+    let events = RefCell::new(Vec::<&'static str>::new());
+    let result = archive.extract_all_with_callback(&dest, |event| {
+        match event {
+            ExtractEvent::Ok { .. } => events.borrow_mut().push("ok"),
+            ExtractEvent::Err { .. } => events.borrow_mut().push("err"),
+            _ => {}
+        }
+        true
+    });
+    assert!(result.is_err());
+    assert_eq!(events.into_inner(), vec!["err"]);
+    cleanup(&dest);
+}
+
+#[test]
 fn ok_callback_runs_for_completed_run() {
     static OK_COUNT: AtomicUsize = AtomicUsize::new(0);
     OK_COUNT.store(0, Ordering::SeqCst);
