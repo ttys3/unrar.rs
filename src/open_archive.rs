@@ -777,7 +777,9 @@ impl OpenArchive<Process, CursorBeforeFile> {
         self,
         base: Option<&Path>,
     ) -> UnrarResult<OpenArchive<Process, CursorBeforeHeader>> {
-        let (path, file) = pathed::preprocess_extract(base, &self.entry().filename);
+        let Some((path, file)) = pathed::preprocess_extract(base, &self.entry().filename) else {
+            return Err(UnrarError::from(Code::ECreate, When::Process));
+        };
         self.process_file::<Extract>(path.as_deref(), file.as_deref())
     }
 }

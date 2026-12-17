@@ -128,3 +128,24 @@ fn extract_with_base_resolves_hard_link_inside_base() {
     }
     assert_eq!(fs::read_to_string(base.join("b")).unwrap(), "hardlink\n");
 }
+
+#[cfg(unix)]
+#[test]
+fn extract_with_base_refuses_symlinked_dir() {
+    let temp_path = tempfile::tempdir().expect("creating tempdir");
+    let base = temp_path.path().join("base");
+    let outside = temp_path.path().join("outside");
+    fs::create_dir_all(&base).unwrap();
+    fs::create_dir_all(&outside).unwrap();
+    std::os::unix::fs::symlink(&outside, base.join("examples")).unwrap();
+    let mut archive = unrar_ng::Archive::new("data/archive.part1.rar")
+        .open_for_processing()
+        .expect("open archive");
+    // the third entry is examples/lister.rs
+    for _ in 0..2 {
+        archive = archive.read_header().unwrap().unwrap().skip().unwrap();
+    }
+    let header = archive.read_header().unwrap().unwrap();
+    assert!(header.extract_with_base(&base).is_err());
+    assert!(!outside.join("lister.rs").exists());
+}
