@@ -596,6 +596,9 @@ int PASCAL RARExtractAllW(HANDLE hArcData,wchar *DestPath)
         break;  // End of archive or error
       }
     }
+    // A header that failed to decrypt ends the loop like the end of the archive
+    if (Data->Cmd.DllError==0 && Data->Arc.FailedHeaderDecryption)
+      return ERAR_BAD_PASSWORD;
   }
   catch (std::bad_alloc&)
   {
